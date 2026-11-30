@@ -388,6 +388,10 @@ ZOMBIE_DEFAULTS = {
     "enabled": True,
     "min_age_s": 7200,          # general class: name at 2 h
     "browser_min_age_s": 21600, # browser class: reap only past 6 h
+    "browser_ramp_age_s": 300,  # browser class: NAME a ramp within minutes —
+    "browser_ramp_cpu_pct": 200,  # a fresh Playwright tree hit 812% in ~3 min
+                                # on 2026-11-29; detection must catch the
+                                # ramp, the reap tier stays at the 6 h floor
     "min_cpu_pct": 50,          # sustained: lifetime-average CPU of the tree
     "sightings_required": 2,    # consecutive cycles before a reap (two-key)
     "reap_grace_s": 10,         # SIGTERM grace before SIGKILL
@@ -565,10 +569,22 @@ def zombie_scan(cfg, reg_path, mine):
         root, sig = cand["root"], cand["signals"]
         age_floor = zc["browser_min_age_s"] if cand["kind"] == "browser" else zc["min_age_s"]
         name_floor = zc["min_age_s"]
-        # naming tier: orphan-shaped and old/hot enough to be worth a name
+        # naming tier: orphan-shaped and old/hot enough to be worth a name;
+        # the browser class also names RAMPS within minutes (a fresh
+        # Playwright tree ramped 25% -> 812% in ~3 min on 2026-11-29)
         orphan_shaped = sig["parented_to_init"] and sig["sustained_cpu"]
+        ramp = (cand["kind"] == "browser" and sig["parented_to_init"]
+                and sig.get("temp_profile")
+                and sig["age_s"] >= zc["browser_ramp_age_s"]
+                and sig["tree_cpu_pct"] >= zc["browser_ramp_cpu_pct"])
+        if ramp:
+            # naming only: the name floor drops, exculpatory signals in
+            # cand["soft"] are untouched and still bar any reap
+            name_floor = min(name_floor, zc["browser_ramp_age_s"])
+            orphan_shaped = orphan_shaped or sig["parented_to_init"]
         if not (orphan_shaped and sig["age_s"] >= name_floor):
             continue
+        cand["ramp"] = ramp
         key = f"{root['pid']}:{root['start_epoch']}"
         live_keys.add(key)
         rec = state.get(key, {"cycles": 0, "first_seen": now})
@@ -589,6 +605,9 @@ def zombie_scan(cfg, reg_path, mine):
         if cand["kind"] == "browser":
             base += [("profile", sig.get("profile", "")),
                      ("debug_port", str(sig.get("debug_port", 0)))]
+        if cand.get("ramp"):
+            base += [("detection", "browser ramp — named within minutes "
+                                   "per the ramp rule; reap tier unchanged")]
         if reap_ready:
             result = reap_tree(cand, by_pid, zc["reap_grace_s"])
             idx = append_scroll(reg_path, scroll_text(
@@ -621,7 +640,15 @@ def zombie_scan(cfg, reg_path, mine):
 def reap_tree(cand, by_pid, grace_s):
     """TERM the tree (children first), grace, KILL survivors, verify.
     Identity is re-checked (pid + start_epoch) before every signal —
-    a recycled pid is never signalled."""
+    a recycled pid is never signalled.
+
+    NO-PATTERN-KILL RULE (fired twice on 2026-11-29, once via an echo
+    LABEL in the operator's own command text): this path signals exact
+    PIDs taken from the /proc snapshot only. Pattern-based kills
+    (pkill -f, killall by name, any literal target string in a command
+    line — labels included) are forbidden here and anywhere in PEN's
+    reap procedure: the pattern can match the operator's own shell/SSH
+    command string and kill the operator mid-reap."""
     root = cand["root"]
     members = sorted(cand["members"],
                      key=lambda m: by_pid[m]["age_s"])  # youngest first

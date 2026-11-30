@@ -20,6 +20,8 @@
    "whisper",
    "ffmpeg"
   ],
-  "note": "Zombie pass (Will, 2026-11-29): two-tier orphan standard per exo_load_balancing. Provable orphans reaped on 2 consecutive sightings; ambiguous named, never killed. Independent of the quarantine standoff above."
+  "note": "Zombie pass (Will, 2026-11-29): two-tier orphan standard per exo_load_balancing. Provable orphans reaped on 2 consecutive sightings; ambiguous named, never killed. Independent of the quarantine standoff above.",
+  "browser_ramp_age_s": 300,
+  "browser_ramp_cpu_pct": 200
  }
 }
