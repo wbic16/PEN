@@ -29,6 +29,15 @@ spends its own cycles on the watching; it never spends a neighbor's
 live work on suspicion. This arm is independent of the registry
 quarantine arm (stood down 2026-11-23, config threshold untouched).
 
+Ears (fleet distress sensing — Will, 2026-11-29: "add ears to all of
+the ranch nodes so you can hear their distress"): every ranch node
+runs pen-ear, which writes a status file per cycle to the shared
+volume and raises a flag file ONLY while the node is in distress
+(load/RAM/swap/disk/iowait thresholds, or a zombie-class shape),
+naming its top consumer. Silence means health. watch consumes the
+flags (ears_scan): onsets and clearings become register scrolls and
+ears-state.json is the summary surface. Ears name; they never reap.
+
 State lives in phext files in the repo working copy:
   registry/<node>.phext  — the expected set (closed input set)
   register.phext         — append-only record of every PEN event
@@ -368,15 +377,26 @@ def cmd_watch(cfg):
         idx = append_scroll(reg_path, scroll_text(entry))
         events.append((idx, entry))
     zres = zombie_scan(cfg, reg_path, mine)
+    eres = ears_scan(cfg, reg_path)
     idx = append_scroll(reg_path, scroll_text([
         ("event", "watch-cycle"), ("seat", "P"), ("at", iso_now()),
         ("ee", str(ee_now())), ("node", cfg["node"]),
         ("unexpected", str(len(events))),
         ("zombies_named", str(len(zres["named"]))),
         ("zombies_reaped", str(len(zres["reaped"]))),
+        ("ears_distressed", str(len(eres["distressed"]))),
+        ("ears_onsets", str(len(eres["onsets"]))),
+        ("ears_clears", str(len(eres["clears"]))),
         ("note", "cycle complete")]))
     print(f"watch: cycle recorded at scroll {idx}; {len(events)} unexpected; "
-          f"zombies: {len(zres['named'])} named, {len(zres['reaped'])} reaped")
+          f"zombies: {len(zres['named'])} named, {len(zres['reaped'])} reaped; "
+          f"ears: {len(eres['distressed'])} distressed "
+          f"({eres['distressed']}), {len(eres['onsets'])} onsets, "
+          f"{len(eres['clears'])} clears, silent: {eres['silent']}")
+    for o in eres["onsets"]:
+        print(f"  ear-distress onset: {o}")
+    for c in eres["clears"]:
+        print(f"  ear-clear: {c}")
     for i, e in events:
         d = dict(e)
         print(f"  scroll {i}: {d.get('exe')} pid {d.get('pid')} -> {d.get('action')}")
@@ -688,6 +708,146 @@ def reap_tree(cand, by_pid, grace_s):
             f"verified gone (root pid {root['pid']}, start_epoch "
             f"{root['start_epoch']})")
 
+# ---------- ears (fleet distress sensing, consumed by P in watch) ----------
+# Will (Scroll Town chat, 2026-11-29 23:05 CST): "add ears to all of
+# the ranch nodes so you can hear their distress." Every ranch node
+# runs pen-ear (tools/pen-ear.py): it writes a per-cycle status file
+# to <shared>/ears/<node>.json and — ONLY while the node is in
+# distress — a flag at <shared>/ears/distress/<node>.json naming the
+# top consumer. Silence means health; the flag is the crunch. This
+# listener is how PEN hears the fleet: onsets and clearings become
+# register scrolls, and ears-state.json (this repo, published by the
+# audit leg) is the summary surface. Ears NAME; they never reap —
+# termination stays bounded by PEN's enrollment on its own node.
+EARS_DEFAULTS = {
+    "enabled": True,
+    "shared_dir": "/mnt/mirrorborn/shared",
+    "stale_s": 300,   # a status older than this marks the node silent
+}
+
+def ears_state_path(cfg):
+    return os.path.join(cfg["repo"], "ears-state.json")
+
+def load_ears_state(cfg):
+    try:
+        with open(ears_state_path(cfg)) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {"nodes": {}}
+
+def save_ears_state(cfg, state):
+    with open(ears_state_path(cfg), "w") as f:
+        json.dump(state, f, indent=1, sort_keys=True)
+
+def ears_scan(cfg, reg_path):
+    """Consume the fleet's ears. Returns {"onsets": [...],
+    "clears": [...], "distressed": [...], "silent": [...]} and
+    maintains ears-state.json + <shared>/ears/SUMMARY.json."""
+    ec = dict(EARS_DEFAULTS)
+    ec.update(cfg.get("ears", {}))
+    out = {"onsets": [], "clears": [], "distressed": [], "silent": []}
+    if not ec.get("enabled", True):
+        return out
+    ears_dir = os.path.join(ec["shared_dir"], "ears")
+    dist_dir = os.path.join(ears_dir, "distress")
+    now = time.time()
+    state = load_ears_state(cfg)
+    nodes = state.setdefault("nodes", {})
+
+    def read_json(path):
+        try:
+            with open(path) as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return None
+
+    flags = {}
+    if os.path.isdir(dist_dir):
+        for name in sorted(os.listdir(dist_dir)):
+            if name.endswith(".json"):
+                d = read_json(os.path.join(dist_dir, name))
+                if d:
+                    flags[d.get("node", name[:-5])] = d
+    statuses = {}
+    if os.path.isdir(ears_dir):
+        for name in sorted(os.listdir(ears_dir)):
+            if name.endswith(".json") and name != "SUMMARY.json":
+                d = read_json(os.path.join(ears_dir, name))
+                if d:
+                    statuses[d.get("node", name[:-5])] = d
+
+    for node in sorted(set(statuses) | set(flags) | set(nodes)):
+        rec = nodes.setdefault(node, {"distressed": False})
+        st = statuses.get(node)
+        age = None
+        if st:
+            try:
+                age = round(now - os.path.getmtime(
+                    os.path.join(ears_dir, node + ".json")), 1)
+            except OSError:
+                pass
+            rec.update({"load_per_core": st.get("load_per_core"),
+                        "ram_avail_pct": st.get("ram_avail_pct"),
+                        "iowait_pct": st.get("iowait_pct"),
+                        "status_age_s": age,
+                        "zombie_shapes": st.get("zombie_shapes", [])})
+        rec["silent"] = bool(age is None or age > ec["stale_s"])
+        if rec["silent"]:
+            out["silent"].append(node)
+        flag = flags.get(node)
+        if flag and not rec.get("distressed"):
+            rec["distressed"] = True
+            rec["since"] = flag.get("epoch")
+            rec["reasons"] = flag.get("reasons", [])
+            rec["top_consumer"] = flag.get("top_consumer")
+            tc = flag.get("top_consumer") or {}
+            idx = append_scroll(reg_path, scroll_text([
+                ("event", "ear-distress"), ("seat", "P"), ("at", iso_now()),
+                ("ee", str(ee_now())), ("node", cfg["node"]),
+                ("subject_node", node),
+                ("reasons", "; ".join(flag.get("reasons", []))),
+                ("top_consumer",
+                 f"{tc.get('exe', '?')} pid {tc.get('pid', '?')} "
+                 f"owner {tc.get('owner', '?')} age {tc.get('age_s', '?')}s "
+                 f"tree_cpu {tc.get('tree_cpu_pct', '?')}%"),
+                ("note", "ear flag raised on the shared volume — the node "
+                         "is crying; investigate (Will's feedback loop)")]))
+            out["onsets"].append(f"{node} (scroll {idx})")
+        elif flag and rec.get("distressed"):
+            rec["reasons"] = flag.get("reasons", rec.get("reasons", []))
+            rec["top_consumer"] = flag.get("top_consumer",
+                                           rec.get("top_consumer"))
+        elif not flag and rec.get("distressed"):
+            rec["distressed"] = False
+            dur = ""
+            if rec.get("since"):
+                dur = f"{int(now - rec['since'])}s"
+            rec["since"] = None
+            idx = append_scroll(reg_path, scroll_text([
+                ("event", "ear-clear"), ("seat", "P"), ("at", iso_now()),
+                ("ee", str(ee_now())), ("node", cfg["node"]),
+                ("subject_node", node),
+                ("duration", dur),
+                ("note", "distress flag cleared — node quiet again")]))
+            out["clears"].append(f"{node} (scroll {idx})")
+        if rec.get("distressed"):
+            out["distressed"].append(node)
+    state["updated"] = iso_now()
+    state["ee"] = ee_now()
+    state["distress"] = sorted(out["distressed"])
+    save_ears_state(cfg, state)
+    try:
+        atomic = os.path.join(ears_dir, "SUMMARY.json")
+        tmp = atomic + f".tmp-{os.getpid()}"
+        with open(tmp, "w") as f:
+            json.dump(state, f, indent=1, sort_keys=True)
+            f.flush()
+            os.fsync(f.fileno())
+        os.rename(tmp, atomic)
+    except OSError:
+        pass
+    return out
+
 # ---------- audit (E) ----------
 def cmd_audit(cfg):
     repo = cfg["repo"]
@@ -726,6 +886,9 @@ def cmd_audit(cfg):
     exes, services = load_registry(cfg)
     z_named = sum(1 for d in scrolls if d.get("event") == "zombie-suspect")
     z_reaped = sum(1 for d in scrolls if d.get("event") == "zombie-reap")
+    ears_state = load_ears_state(cfg)
+    ears_distress = ears_state.get("distress", [])
+    ears_heard = len(ears_state.get("nodes", {}))
     verdict = "CLEAN" if not problems else "FINDINGS"
     report = (f"# PEN audit — {cfg['node']}\n\n"
               f"- at: {iso_now()} (EE {ee_now()})\n- verdict: {verdict}\n"
@@ -733,6 +896,8 @@ def cmd_audit(cfg):
               f"- registry: {len(exes)} process exes, {len(services)} services\n"
               f"- watch cycles on record: {len(watches)}\n"
               f"- zombie pass: {z_named} named (ambiguous), {z_reaped} reaped (provable)\n"
+              f"- ears: {ears_heard} nodes heard, distressed now: "
+              f"{ears_distress or 'none'}\n"
               f"- heals: {heals or 'none'}\n"
               f"- problems: {problems or 'none'}\n")
     rdir = os.path.join(repo, "reports")
@@ -747,7 +912,8 @@ def cmd_audit(cfg):
     # publish: commit + push register/registry/reports if changed
     def git(*a):
         return subprocess.run(["git", "-C", repo] + list(a), capture_output=True, text=True)
-    git("add", "register.phext", "registry", "reports", "zombie-state.json")
+    git("add", "register.phext", "registry", "reports", "zombie-state.json",
+        "ears-state.json")
     if git("status", "--porcelain").stdout.strip():
         git("commit", "-m", f"[pen] audit {day} EE {ee_now()}: {verdict.lower()}, "
                             f"{len(problems)} problems, {len(heals)} heals")

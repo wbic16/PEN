@@ -1,0 +1,32 @@
+{
+ "distress": [
+  "aletheia-core"
+ ],
+ "ee": 1639,
+ "nodes": {
+  "aletheia-core": {
+   "distressed": true,
+   "iowait_pct": null,
+   "load_per_core": 2.041,
+   "ram_avail_pct": 74.8,
+   "reasons": [
+    "disk / used 93.5% / inodes 6.4% > 90.0%",
+    "disk /home/wbic16 used 93.5% / inodes 6.4% > 90.0%"
+   ],
+   "silent": false,
+   "since": 1796015365.7,
+   "status_age_s": 4.8,
+   "top_consumer": {
+    "age_s": 234,
+    "comm": "MainThread",
+    "exe": "MainThread",
+    "owner": "jenkins",
+    "pid": 2838541,
+    "tree_cpu_pct": 983.1,
+    "tree_pids": 10
+   },
+   "zombie_shapes": []
+  }
+ },
+ "updated": "2026-11-29T23:09:31-06:00"
+}

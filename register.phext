@@ -52931,3 +52931,76 @@ node: aletheia-core
 verdict: CLEAN
 problems: 0
 heals: 0
+event: unexpected
+seat: P
+at: 2026-11-29T23:09:30-06:00
+ee: 1639
+node: aletheia-core
+user: wbic16
+pid: 1324078
+exe: /usr/lib/jvm/java-21-openjdk-amd64/bin/java
+comm: java
+age_s: 443541.3
+state: S
+action: record-only
+result: below quarantine age 999999999s or already stopped
+event: unexpected
+seat: P
+at: 2026-11-29T23:09:30-06:00
+ee: 1639
+node: aletheia-core
+user: wbic16
+pid: 1585195
+exe: /usr/bin/screen
+comm: screen
+age_s: 85944.8
+state: S
+action: record-only
+result: below quarantine age 999999999s or already stopped
+event: unexpected
+seat: P
+at: 2026-11-29T23:09:30-06:00
+ee: 1639
+node: aletheia-core
+user: wbic16
+pid: 1585199
+exe: /home/wbic16/.local/share/claude/versions/2.1.330
+comm: claude
+age_s: 85944.8
+state: S
+action: record-only
+result: below quarantine age 999999999s or already stopped
+event: unexpected
+seat: P
+at: 2026-11-29T23:09:30-06:00
+ee: 1639
+node: aletheia-core
+user: wbic16
+pid: 3770837
+exe: /usr/bin/catatonit
+comm: catatonit
+age_s: 100640.0
+state: S
+action: record-only
+result: below quarantine age 999999999s or already stopped
+event: ear-distress
+seat: P
+at: 2026-11-29T23:09:31-06:00
+ee: 1639
+node: aletheia-core
+subject_node: aletheia-core
+reasons: disk / used 93.5% / inodes 6.4% > 90.0%; disk /home/wbic16 used 93.5% / inodes 6.4% > 90.0%
+top_consumer: MainThread pid 2838541 owner jenkins age 234s tree_cpu 983.1%
+note: ear flag raised on the shared volume — the node is crying; investigate (Will's feedback loop)
+event: watch-cycle
+seat: P
+at: 2026-11-29T23:09:31-06:00
+ee: 1639
+node: aletheia-core
+unexpected: 4
+zombies_named: 0
+zombies_reaped: 0
+ears_distressed: 1
+ears_onsets: 1
+ears_clears: 0
+note: cycle complete
