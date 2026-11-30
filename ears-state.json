@@ -1,32 +1,188 @@
 {
  "distress": [
-  "aletheia-core"
+  "aletheia-core",
+  "ni-knight"
  ],
- "ee": 1639,
+ "ee": 1641,
  "nodes": {
   "aletheia-core": {
    "distressed": true,
-   "iowait_pct": null,
-   "load_per_core": 2.041,
-   "ram_avail_pct": 74.8,
+   "iowait_pct": 0.2,
+   "load_per_core": 0.184,
+   "ram_avail_pct": 76.7,
    "reasons": [
-    "disk / used 93.5% / inodes 6.4% > 90.0%",
-    "disk /home/wbic16 used 93.5% / inodes 6.4% > 90.0%"
+    "disk / used 93.5% / inodes 6.4% > 90.0%"
    ],
    "silent": false,
    "since": 1796015365.7,
-   "status_age_s": 4.8,
+   "status_age_s": -0.8,
    "top_consumer": {
-    "age_s": 234,
-    "comm": "MainThread",
-    "exe": "MainThread",
-    "owner": "jenkins",
-    "pid": 2838541,
-    "tree_cpu_pct": 983.1,
-    "tree_pids": 10
+    "age_s": 1216498,
+    "comm": "holo-edit",
+    "exe": "/home/wbic16/nethack-solver/stage7/holo-phext/target/release/holo-edit",
+    "owner": "wbic16",
+    "pid": 22047,
+    "tree_cpu_pct": 6.1,
+    "tree_pids": 1
    },
+   "zombie_shapes": []
+  },
+  "ashfall-haven": {
+   "distressed": false,
+   "iowait_pct": 0.5,
+   "load_per_core": 0.094,
+   "ram_avail_pct": 57.5,
+   "reasons": [
+    "swap thrash 56.8 pages/s sustained 2 cycles"
+   ],
+   "silent": false,
+   "since": null,
+   "status_age_s": 0.9,
+   "top_consumer": {
+    "age_s": 387929,
+    "comm": "systemd",
+    "exe": "systemd",
+    "owner": "wbic16",
+    "pid": 3629,
+    "tree_cpu_pct": 3.5,
+    "tree_pids": 11
+   },
+   "zombie_shapes": []
+  },
+  "elven-path": {
+   "distressed": false,
+   "iowait_pct": 0.2,
+   "load_per_core": 0.021,
+   "ram_avail_pct": 58.4,
+   "silent": false,
+   "status_age_s": 39.9,
+   "zombie_shapes": []
+  },
+  "halycon-vector": {
+   "distressed": false,
+   "iowait_pct": 0.3,
+   "load_per_core": 0.031,
+   "ram_avail_pct": 62.3,
+   "silent": false,
+   "status_age_s": 20.4,
+   "zombie_shapes": []
+  },
+  "jacked-kite": {
+   "distressed": false,
+   "iowait_pct": 0.4,
+   "load_per_core": 0.058,
+   "ram_avail_pct": 93.1,
+   "silent": false,
+   "status_age_s": 41.9,
+   "zombie_shapes": []
+  },
+  "kaleidoscope-one": {
+   "distressed": false,
+   "iowait_pct": 0.4,
+   "load_per_core": 0.119,
+   "ram_avail_pct": 93.3,
+   "silent": false,
+   "status_age_s": 38.9,
+   "zombie_shapes": []
+  },
+  "lighthouse-omen": {
+   "distressed": false,
+   "iowait_pct": 0.2,
+   "load_per_core": 0.028,
+   "ram_avail_pct": 73.9,
+   "silent": false,
+   "status_age_s": 29.4,
+   "zombie_shapes": []
+  },
+  "logos-prime": {
+   "distressed": false,
+   "iowait_pct": 0.3,
+   "load_per_core": 0.518,
+   "ram_avail_pct": 63.1,
+   "silent": false,
+   "status_age_s": 9.8,
+   "zombie_shapes": []
+  },
+  "moon-beam": {
+   "distressed": false,
+   "iowait_pct": 0.7,
+   "load_per_core": 0.058,
+   "ram_avail_pct": 93.1,
+   "silent": false,
+   "status_age_s": 29.0,
+   "zombie_shapes": []
+  },
+  "ni-knight": {
+   "distressed": true,
+   "iowait_pct": 0.4,
+   "load_per_core": 0.529,
+   "ram_avail_pct": 46.5,
+   "reasons": [
+    "swap thrash 60.8 pages/s sustained 2 cycles"
+   ],
+   "silent": false,
+   "since": 1796016231.4,
+   "status_age_s": 19.7,
+   "top_consumer": {
+    "age_s": 387514,
+    "comm": "systemd",
+    "exe": "systemd",
+    "owner": "wbic16",
+    "pid": 3641,
+    "tree_cpu_pct": 5.6,
+    "tree_pids": 12
+   },
+   "zombie_shapes": []
+  },
+  "orchid-flow": {
+   "distressed": false,
+   "iowait_pct": 0.6,
+   "load_per_core": 0.497,
+   "ram_avail_pct": 69.1,
+   "silent": false,
+   "status_age_s": 12.9,
+   "zombie_shapes": []
+  },
+  "quacked-hill": {
+   "distressed": false,
+   "iowait_pct": 0.2,
+   "load_per_core": 0.544,
+   "ram_avail_pct": 67.9,
+   "silent": false,
+   "status_age_s": 43.6,
+   "zombie_shapes": []
+  },
+  "west-lincoln": {
+   "distressed": false,
+   "iowait_pct": 0.3,
+   "load_per_core": 0.122,
+   "ram_avail_pct": 66.2,
+   "reasons": [
+    "load-per-core 2.784 > 2.0 sustained 2 cycles"
+   ],
+   "silent": false,
+   "since": null,
+   "status_age_s": 1.0,
+   "top_consumer": {
+    "age_s": 150,
+    "comm": "python3",
+    "exe": "/usr/bin/python3.12",
+    "owner": "wbic16",
+    "pid": 982153,
+    "tree_cpu_pct": 1586.5,
+    "tree_pids": 49
+   },
+   "zombie_shapes": []
+  },
+  "yeet-max": {
+   "distressed": false,
+   "iowait_pct": 0.5,
+   "load_per_core": 0.542,
+   "ram_avail_pct": 63.0,
+   "silent": false,
+   "status_age_s": -0.3,
    "zombie_shapes": []
   }
  },
- "updated": "2026-11-29T23:09:31-06:00"
+ "updated": "2026-11-29T23:24:15-06:00"
 }
