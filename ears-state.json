@@ -1,20 +1,18 @@
 {
- "distress": [
-  "aletheia-core"
- ],
- "ee": 1660,
+ "distress": [],
+ "ee": 1669,
  "nodes": {
   "aletheia-core": {
-   "distressed": true,
+   "distressed": false,
    "iowait_pct": 0.0,
-   "load_per_core": 2.441,
-   "ram_avail_pct": 70.9,
+   "load_per_core": 1.059,
+   "ram_avail_pct": 74.1,
    "reasons": [
     "load-per-core 2.441 > 2.0 sustained 2 cycles"
    ],
    "silent": false,
-   "since": 1796024156.75,
-   "status_age_s": 50.9,
+   "since": null,
+   "status_age_s": 37.2,
    "top_consumer": {
     "age_s": 3356,
     "comm": "chrome",
@@ -28,15 +26,15 @@
   },
   "ashfall-haven": {
    "distressed": false,
-   "iowait_pct": 0.0,
-   "load_per_core": 0.933,
-   "ram_avail_pct": 54.4,
+   "iowait_pct": 0.1,
+   "load_per_core": 0.021,
+   "ram_avail_pct": 57.3,
    "reasons": [
     "swap thrash 56.8 pages/s sustained 2 cycles"
    ],
    "silent": false,
    "since": null,
-   "status_age_s": 45.1,
+   "status_age_s": 32.6,
    "top_consumer": {
     "age_s": 387929,
     "comm": "systemd",
@@ -51,14 +49,14 @@
   "elven-path": {
    "distressed": false,
    "iowait_pct": 0.0,
-   "load_per_core": 0.968,
-   "ram_avail_pct": 37.0,
+   "load_per_core": 0.009,
+   "ram_avail_pct": 39.6,
    "reasons": [
     "swap thrash 56.4 pages/s sustained 2 cycles"
    ],
    "silent": false,
    "since": null,
-   "status_age_s": 37.1,
+   "status_age_s": 27.0,
    "top_consumer": {
     "age_s": 392333,
     "comm": "llama-server",
@@ -73,68 +71,68 @@
   "halycon-vector": {
    "distressed": false,
    "iowait_pct": 0.1,
-   "load_per_core": 0.015,
-   "ram_avail_pct": 60.5,
+   "load_per_core": 0.007,
+   "ram_avail_pct": 60.7,
    "silent": false,
-   "status_age_s": 5.9,
+   "status_age_s": 53.5,
    "zombie_shapes": []
   },
   "jacked-kite": {
    "distressed": false,
    "iowait_pct": 0.3,
-   "load_per_core": 0.039,
+   "load_per_core": 0.025,
    "ram_avail_pct": 93.5,
    "silent": false,
-   "status_age_s": -0.9,
+   "status_age_s": -0.3,
    "zombie_shapes": []
   },
   "kaleidoscope-one": {
    "distressed": false,
    "iowait_pct": 0.1,
-   "load_per_core": 0.073,
+   "load_per_core": 0.071,
    "ram_avail_pct": 93.5,
    "silent": false,
-   "status_age_s": 28.6,
+   "status_age_s": 0.4,
    "zombie_shapes": []
   },
   "lighthouse-omen": {
    "distressed": false,
    "iowait_pct": 0.1,
-   "load_per_core": 0.018,
-   "ram_avail_pct": 57.6,
+   "load_per_core": 0.029,
+   "ram_avail_pct": 57.8,
    "silent": false,
-   "status_age_s": -0.3,
+   "status_age_s": 2.3,
    "zombie_shapes": []
   },
   "logos-prime": {
    "distressed": false,
    "iowait_pct": 0.1,
-   "load_per_core": 0.005,
-   "ram_avail_pct": 63.5,
+   "load_per_core": 0.016,
+   "ram_avail_pct": 63.4,
    "silent": false,
-   "status_age_s": 10.0,
+   "status_age_s": 0.5,
    "zombie_shapes": []
   },
   "moon-beam": {
    "distressed": false,
-   "iowait_pct": 0.3,
-   "load_per_core": 0.033,
-   "ram_avail_pct": 93.6,
+   "iowait_pct": 0.4,
+   "load_per_core": 0.022,
+   "ram_avail_pct": 93.5,
    "silent": false,
-   "status_age_s": -0.6,
+   "status_age_s": 52.4,
    "zombie_shapes": []
   },
   "ni-knight": {
    "distressed": false,
    "iowait_pct": 0.1,
-   "load_per_core": 0.028,
+   "load_per_core": 0.029,
    "ram_avail_pct": 42.3,
    "reasons": [
     "swap thrash 60.8 pages/s sustained 2 cycles"
    ],
    "silent": false,
    "since": null,
-   "status_age_s": 56.1,
+   "status_age_s": 47.4,
    "top_consumer": {
     "age_s": 387514,
     "comm": "systemd",
@@ -148,33 +146,33 @@
   },
   "orchid-flow": {
    "distressed": false,
-   "iowait_pct": 0.3,
-   "load_per_core": 0.034,
-   "ram_avail_pct": 69.0,
+   "iowait_pct": 0.5,
+   "load_per_core": 0.018,
+   "ram_avail_pct": 68.9,
    "silent": false,
-   "status_age_s": 37.5,
+   "status_age_s": 35.4,
    "zombie_shapes": []
   },
   "quacked-hill": {
    "distressed": false,
    "iowait_pct": 0.1,
-   "load_per_core": 0.041,
-   "ram_avail_pct": 66.9,
+   "load_per_core": 0.004,
+   "ram_avail_pct": 66.8,
    "silent": false,
-   "status_age_s": 52.4,
+   "status_age_s": 42.3,
    "zombie_shapes": []
   },
   "west-lincoln": {
    "distressed": false,
    "iowait_pct": 0.1,
-   "load_per_core": 0.007,
+   "load_per_core": 0.005,
    "ram_avail_pct": 54.6,
    "reasons": [
     "load-per-core 2.784 > 2.0 sustained 2 cycles"
    ],
    "silent": false,
    "since": null,
-   "status_age_s": 14.4,
+   "status_age_s": 3.8,
    "top_consumer": {
     "age_s": 150,
     "comm": "python3",
@@ -189,12 +187,12 @@
   "yeet-max": {
    "distressed": false,
    "iowait_pct": 0.1,
-   "load_per_core": 0.003,
-   "ram_avail_pct": 59.1,
+   "load_per_core": 0.013,
+   "ram_avail_pct": 58.8,
    "silent": false,
-   "status_age_s": 29.0,
+   "status_age_s": 12.4,
    "zombie_shapes": []
   }
  },
- "updated": "2026-11-30T01:36:49-06:00"
+ "updated": "2026-11-30T02:36:49-06:00"
 }
