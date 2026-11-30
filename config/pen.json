@@ -5,5 +5,21 @@
  "repo": "/home/wbic16/PEN",
  "terminate_exes": [],
  "watch_max_stale_s": 900,
- "standoff_note": "2026-11-23: quarantine arm stood down by operator after PEN froze two legitimate git clones (see register release events EE 217); watcher record-only until the multi-sample census fix lands."
+ "standoff_note": "2026-11-23: quarantine arm stood down by operator after PEN froze two legitimate git clones (see register release events EE 217); watcher record-only until the multi-sample census fix lands.",
+ "zombie": {
+  "enabled": true,
+  "min_age_s": 7200,
+  "browser_min_age_s": 21600,
+  "min_cpu_pct": 50,
+  "sightings_required": 2,
+  "reap_grace_s": 10,
+  "growth_window_s": 600,
+  "exe_scope": [],
+  "named_only_exes": [
+   "whisper-cli",
+   "whisper",
+   "ffmpeg"
+  ],
+  "note": "Zombie pass (Will, 2026-11-29): two-tier orphan standard per exo_load_balancing. Provable orphans reaped on 2 consecutive sightings; ambiguous named, never killed. Independent of the quarantine standoff above."
+ }
 }

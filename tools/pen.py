@@ -15,6 +15,20 @@ Three seats, one tool (subcommands):
                          heal the watcher if it is down, write the audit
                          report, and publish register state to git.
 
+Zombie pass (P, within watch — Will, 2026-11-29: "Update PEN to detect
+and kill zombie processes like that"): every watch cycle also scans for
+provably-orphaned heavy processes, per the exo_load_balancing two-tier
+standard. PROVABLE (parented to init, temp profile for the browser
+class, excess age, sustained CPU, no live owner/driver, nothing
+connected, no live programme, no growing outputs, seen on consecutive
+cycles) -> reaped: SIGTERM, grace, SIGKILL, verified gone, recorded.
+AMBIGUOUS (any signal short, or a fleet workhorse exe whose programme
+keeps its state elsewhere) -> named in the register, never silently
+killed; a human order escalates. Principle 5 is encoded here: PEN
+spends its own cycles on the watching; it never spends a neighbor's
+live work on suspicion. This arm is independent of the registry
+quarantine arm (stood down 2026-11-23, config threshold untouched).
+
 State lives in phext files in the repo working copy:
   registry/<node>.phext  — the expected set (closed input set)
   register.phext         — append-only record of every PEN event
@@ -77,9 +91,19 @@ def scroll_text(fields):
     return "\n".join(f"{k}: {v}" for k, v in fields) + "\n"
 
 # ---------- live process snapshot (from /proc, no ps binary) ----------
+def boot_time():
+    try:
+        for line in open("/proc/stat"):
+            if line.startswith("btime "):
+                return int(line.split()[1])
+    except OSError:
+        pass
+    return 0
+
 def snapshot():
     uptime = float(open("/proc/uptime").read().split()[0])
     hz = os.sysconf("SC_CLK_TCK")
+    btime = boot_time()
     procs = []
     for name in os.listdir("/proc"):
         if not name.isdigit():
@@ -90,6 +114,8 @@ def snapshot():
             # comm may contain spaces/parens; fields after last ')'
             rest = stat[stat.rfind(")") + 2:].split()
             state = rest[0]
+            ppid = int(rest[1])
+            cpu_s = (int(rest[11]) + int(rest[12])) / hz
             starttime = int(rest[19])
             age = uptime - starttime / hz
             uid = None
@@ -103,10 +129,72 @@ def snapshot():
                 exe = ""
             comm = stat[stat.find("(") + 1:stat.rfind(")")]
             procs.append({"pid": pid, "uid": uid, "exe": exe, "comm": comm,
-                          "state": state, "age_s": round(age, 1)})
+                          "state": state, "age_s": round(age, 1),
+                          "ppid": ppid, "cpu_s": round(cpu_s, 1),
+                          "start_epoch": int(btime + starttime / hz)})
         except (OSError, ValueError, IndexError):
             continue
     return procs
+
+def proc_cmdline(pid):
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            return f.read().replace(b"\x00", b" ").decode("utf-8", "replace").strip()
+    except OSError:
+        return ""
+
+def proc_cwd(pid):
+    try:
+        return os.readlink(f"/proc/{pid}/cwd")
+    except OSError:
+        return ""
+
+def proc_cgroup(pid):
+    try:
+        with open(f"/proc/{pid}/cgroup") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+def proc_growing_output(pid, window_s):
+    """True if the process holds an open regular file modified within
+    window_s — evidence it is still producing work product."""
+    now = time.time()
+    try:
+        fds = os.listdir(f"/proc/{pid}/fd")
+    except OSError:
+        return False
+    for fd in fds:
+        try:
+            target = os.readlink(f"/proc/{pid}/fd/{fd}")
+            if target.startswith("/") and not target.endswith(" (deleted)"):
+                st = os.stat(target)
+                import stat as _stat
+                if _stat.S_ISREG(st.st_mode) and now - st.st_mtime < window_s:
+                    return True
+        except OSError:
+            continue
+    return False
+
+def tcp_connected_to(port):
+    """True if any established TCP connection involves `port` (either
+    endpoint) — evidence something is attached to a listening process."""
+    if not port:
+        return False
+    hexport = f"{port:04X}"
+    for path in ("/proc/net/tcp", "/proc/net/tcp6"):
+        try:
+            lines = open(path).read().splitlines()[1:]
+        except OSError:
+            continue
+        for line in lines:
+            parts = line.split()
+            if len(parts) > 3 and parts[3] == "01":  # ESTABLISHED
+                local = parts[1].rsplit(":", 1)[-1]
+                rem = parts[2].rsplit(":", 1)[-1]
+                if local == hexport or rem == hexport:
+                    return True
+    return False
 
 def uid_name(uid):
     import pwd
@@ -279,15 +367,299 @@ def cmd_watch(cfg):
                       ("result", f"below quarantine age {min_age}s or already stopped")]
         idx = append_scroll(reg_path, scroll_text(entry))
         events.append((idx, entry))
+    zres = zombie_scan(cfg, reg_path, mine)
     idx = append_scroll(reg_path, scroll_text([
         ("event", "watch-cycle"), ("seat", "P"), ("at", iso_now()),
         ("ee", str(ee_now())), ("node", cfg["node"]),
         ("unexpected", str(len(events))),
+        ("zombies_named", str(len(zres["named"]))),
+        ("zombies_reaped", str(len(zres["reaped"]))),
         ("note", "cycle complete")]))
-    print(f"watch: cycle recorded at scroll {idx}; {len(events)} unexpected")
+    print(f"watch: cycle recorded at scroll {idx}; {len(events)} unexpected; "
+          f"zombies: {len(zres['named'])} named, {len(zres['reaped'])} reaped")
     for i, e in events:
         d = dict(e)
         print(f"  scroll {i}: {d.get('exe')} pid {d.get('pid')} -> {d.get('action')}")
+    for r in zres["reaped"]:
+        print(f"  zombie reaped: {r}")
+
+# ---------- zombie pass (P, within watch) ----------
+ZOMBIE_DEFAULTS = {
+    "enabled": True,
+    "min_age_s": 7200,          # general class: name at 2 h
+    "browser_min_age_s": 21600, # browser class: reap only past 6 h
+    "min_cpu_pct": 50,          # sustained: lifetime-average CPU of the tree
+    "sightings_required": 2,    # consecutive cycles before a reap (two-key)
+    "reap_grace_s": 10,         # SIGTERM grace before SIGKILL
+    "growth_window_s": 600,     # open file modified within 10 min = producing
+    "exe_scope": [],            # non-empty = ONLY these exes are candidates
+                                # (test configs arm the pass at one binary)
+    # Fleet workhorses whose programmes keep state elsewhere (job stores,
+    # drivers): named, never auto-reaped — a human order escalates, as
+    # Will's did on 2026-11-29. Principle 5: never spend live work on
+    # suspicion.
+    "named_only_exes": ["whisper-cli", "whisper", "ffmpeg"],
+}
+
+def zombie_state_path(cfg):
+    return os.path.join(cfg["repo"], "zombie-state.json")
+
+def load_zombie_state(cfg):
+    try:
+        with open(zombie_state_path(cfg)) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+def save_zombie_state(cfg, state):
+    with open(zombie_state_path(cfg), "w") as f:
+        json.dump(state, f, indent=1, sort_keys=True)
+
+def zombie_scan(cfg, reg_path, mine):
+    """Detect provably-orphaned heavy processes; reap the provable,
+    name the ambiguous. Returns {"named": [...], "reaped": [...]}.
+    State (sightings) lives in zombie-state.json; every naming and
+    every reap is a register scroll in PEN's existing format."""
+    zc = dict(ZOMBIE_DEFAULTS)
+    zc.update(cfg.get("zombie", {}))
+    out = {"named": [], "reaped": []}
+    if not zc.get("enabled", True):
+        return out
+    owner = cfg["owner"]
+    procs = snapshot()
+    by_pid = {p["pid"]: p for p in procs}
+    children = {}
+    for p in procs:
+        children.setdefault(p["ppid"], []).append(p["pid"])
+
+    def tree_of(root_pid):
+        seen, stack = [], [root_pid]
+        while stack:
+            cur = stack.pop()
+            if cur in seen or cur not in by_pid:
+                continue
+            seen.append(cur)
+            stack.extend(children.get(cur, []))
+        return seen
+
+    def is_chrome(p):
+        base = os.path.basename(p["exe"] or "")
+        return "chrom" in base or (p["comm"] or "").startswith("chrome")
+
+    # group browser processes into instances: roots are chrome processes
+    # whose parent is not itself a chrome process
+    chrome_pids = {p["pid"] for p in procs if is_chrome(p)}
+    browser_roots = [p for p in procs
+                     if p["pid"] in chrome_pids and p["ppid"] not in chrome_pids]
+
+    candidates = []  # dicts: kind, root, members, signals{}, soft[]
+    def consider(kind, root, members):
+        if uid_name(root["uid"]) != owner or not root["exe"]:
+            return
+        if root["pid"] in mine or root["pid"] == 1:
+            return
+        if zc["exe_scope"] and root["exe"] not in zc["exe_scope"]:
+            return
+        tree_cpu = sum(by_pid[m]["cpu_s"] for m in members)
+        age = root["age_s"]
+        cpu_pct = round(100.0 * tree_cpu / age, 1) if age > 0 else 0.0
+        signals = {
+            "root_ppid": root["ppid"],
+            "parented_to_init": root["ppid"] == 1,
+            "age_s": age,
+            "tree_cpu_pct": cpu_pct,
+            "sustained_cpu": cpu_pct >= zc["min_cpu_pct"],
+            "supervised_service": ".service" in proc_cgroup(root["pid"]),
+        }
+        soft = []
+        if signals["supervised_service"]:
+            soft.append("member of a systemd service — it has a keeper; named, not reaped")
+        if os.path.basename(root["exe"]) in zc["named_only_exes"]:
+            soft.append("fleet workhorse exe — programme state lives elsewhere; "
+                        "named for a human order, never auto-reaped")
+        candidates.append({"kind": kind, "root": root, "members": members,
+                           "signals": signals, "soft": soft})
+
+    for root in browser_roots:
+        members = tree_of(root["pid"])
+        cand_root = by_pid[root["pid"]]
+        # browser signals: temp profile + debug port + driver/connection
+        profile, dbg_port = "", 0
+        for m in members:
+            cl = proc_cmdline(m)
+            for tok in cl.split():
+                if tok.startswith("--user-data-dir="):
+                    profile = tok.split("=", 1)[1]
+                elif tok.startswith("--remote-debugging-port="):
+                    try:
+                        dbg_port = int(tok.split("=", 1)[1])
+                    except ValueError:
+                        pass
+        before = len(candidates)
+        consider("browser", cand_root, members)
+        if len(candidates) == before:
+            continue
+        cand = candidates[-1]
+        cand["signals"]["temp_profile"] = profile.startswith("/tmp/")
+        cand["signals"]["profile"] = profile
+        cand["signals"]["debug_port"] = dbg_port
+        member_set = set(members)
+        driver = False
+        for p in procs:
+            if p["pid"] in member_set or p["pid"] in mine:
+                continue
+            cl = proc_cmdline(p["pid"])
+            if (profile and profile in cl) or (dbg_port and str(dbg_port) in cl):
+                driver = True
+                break
+        cand["signals"]["driver_alive"] = driver
+        cand["signals"]["connected"] = tcp_connected_to(dbg_port) if dbg_port else False
+        if driver:
+            cand["soft"].append("a live process references this browser's "
+                                "profile/debug port — possible driver; named")
+        if cand["signals"]["connected"]:
+            cand["soft"].append("an established TCP connection touches the "
+                                "debug port — something is attached; named")
+        if not cand["signals"]["temp_profile"]:
+            cand["soft"].append("profile is not a temp dir — not the orphan "
+                                "pattern; named")
+
+    for p in procs:
+        if p["ppid"] != 1 or not p["exe"] or is_chrome(p):
+            continue
+        if uid_name(p["uid"]) != owner:
+            continue
+        members = tree_of(p["pid"])
+        before = len(candidates)
+        consider("general", p, members)
+        if len(candidates) == before:
+            continue
+        cand = candidates[-1]
+        # programme-alive: another live tree working in / referencing
+        # the candidate's cwd (home dir and / are too broad to count)
+        cwd = proc_cwd(p["pid"])
+        cand["signals"]["cwd"] = cwd
+        prog_alive = False
+        if cwd and cwd not in (os.path.expanduser("~"), "/"):
+            member_set = set(members)
+            for q in procs:
+                if q["pid"] in member_set or q["pid"] in mine:
+                    continue
+                if proc_cwd(q["pid"]) == cwd or cwd in proc_cmdline(q["pid"]):
+                    prog_alive = True
+                    break
+        cand["signals"]["programme_alive"] = prog_alive
+        if prog_alive:
+            cand["soft"].append("another live process works in/references "
+                                "this cwd — its programme may be alive; named")
+        growing = any(proc_growing_output(m, zc["growth_window_s"]) for m in members)
+        cand["signals"]["growing_output"] = growing
+        if growing:
+            cand["soft"].append("an open output file changed within the "
+                                "growth window — still producing; named")
+
+    state = load_zombie_state(cfg)
+    now = time.time()
+    live_keys = set()
+    for cand in candidates:
+        root, sig = cand["root"], cand["signals"]
+        age_floor = zc["browser_min_age_s"] if cand["kind"] == "browser" else zc["min_age_s"]
+        name_floor = zc["min_age_s"]
+        # naming tier: orphan-shaped and old/hot enough to be worth a name
+        orphan_shaped = sig["parented_to_init"] and sig["sustained_cpu"]
+        if not (orphan_shaped and sig["age_s"] >= name_floor):
+            continue
+        key = f"{root['pid']}:{root['start_epoch']}"
+        live_keys.add(key)
+        rec = state.get(key, {"cycles": 0, "first_seen": now})
+        rec["cycles"] += 1
+        rec["last_seen"] = now
+        state[key] = rec
+        reap_ready = (sig["age_s"] >= age_floor
+                      and not cand["soft"]
+                      and rec["cycles"] >= zc["sightings_required"])
+        base = [("seat", "P"), ("at", iso_now()), ("ee", str(ee_now())),
+                ("node", cfg["node"]), ("user", owner),
+                ("pid", str(root["pid"])), ("exe", root["exe"]),
+                ("comm", root["comm"]), ("class", cand["kind"]),
+                ("age_s", str(sig["age_s"])),
+                ("tree_cpu_pct", str(sig["tree_cpu_pct"])),
+                ("tree_pids", ",".join(str(m) for m in cand["members"])),
+                ("sightings", str(rec["cycles"]))]
+        if cand["kind"] == "browser":
+            base += [("profile", sig.get("profile", "")),
+                     ("debug_port", str(sig.get("debug_port", 0)))]
+        if reap_ready:
+            result = reap_tree(cand, by_pid, zc["reap_grace_s"])
+            idx = append_scroll(reg_path, scroll_text(
+                [("event", "zombie-reap")] + base +
+                [("action", "reap"), ("result", result)]))
+            out["reaped"].append(f"{root['exe']} pid {root['pid']} -> {result} (scroll {idx})")
+            state.pop(key, None)
+        elif rec["cycles"] == 1 or cand["soft"]:
+            idx = append_scroll(reg_path, scroll_text(
+                [("event", "zombie-suspect")] + base +
+                [("action", "named"),
+                 ("result", "; ".join(cand["soft"]) if cand["soft"]
+                  else f"all orphan signals hold; sighting "
+                       f"{rec['cycles']} of {zc['sightings_required']} "
+                       f"before reap (two-key rule)")]))
+            out["named"].append(f"{root['exe']} pid {root['pid']} (scroll {idx})")
+    # prune sightings for processes that vanished on their own
+    for key in list(state):
+        if key not in live_keys:
+            try:
+                pid_s, start_s = key.split(":")
+                cur = by_pid.get(int(pid_s))
+                if cur is None or cur["start_epoch"] != int(start_s):
+                    state.pop(key)
+            except (ValueError, KeyError):
+                state.pop(key, None)
+    save_zombie_state(cfg, state)
+    return out
+
+def reap_tree(cand, by_pid, grace_s):
+    """TERM the tree (children first), grace, KILL survivors, verify.
+    Identity is re-checked (pid + start_epoch) before every signal —
+    a recycled pid is never signalled."""
+    root = cand["root"]
+    members = sorted(cand["members"],
+                     key=lambda m: by_pid[m]["age_s"])  # youngest first
+    def alive(m):
+        cur = by_pid.get(m)
+        try:
+            stat = open(f"/proc/{m}/stat").read()
+            rest = stat[stat.rfind(")") + 2:].split()
+            hz = os.sysconf("SC_CLK_TCK")
+            start_epoch = int(boot_time() + int(rest[19]) / hz)
+            return start_epoch == cur["start_epoch"] if cur else False
+        except (OSError, ValueError, IndexError):
+            return False
+    sent = []
+    for m in members:
+        if alive(m):
+            try:
+                os.kill(m, signal.SIGTERM)
+                sent.append(m)
+            except OSError:
+                pass
+    time.sleep(grace_s)
+    killed = []
+    for m in members:
+        if alive(m):
+            try:
+                os.kill(m, signal.SIGKILL)
+                killed.append(m)
+            except OSError:
+                pass
+    time.sleep(1)
+    survivors = [m for m in members if alive(m)]
+    if survivors:
+        return (f"TERM {sent}; KILL {killed}; SURVIVORS {survivors} — "
+                f"reap incomplete, recorded for review")
+    return (f"TERM {sent}; grace {grace_s}s; KILL {killed or 'none needed'}; "
+            f"verified gone (root pid {root['pid']}, start_epoch "
+            f"{root['start_epoch']})")
 
 # ---------- audit (E) ----------
 def cmd_audit(cfg):
@@ -325,12 +697,15 @@ def cmd_audit(cfg):
         subprocess.run(["systemctl", "--user", "start", "pen-watch.timer"])
         heals.append("started pen-watch.timer")
     exes, services = load_registry(cfg)
+    z_named = sum(1 for d in scrolls if d.get("event") == "zombie-suspect")
+    z_reaped = sum(1 for d in scrolls if d.get("event") == "zombie-reap")
     verdict = "CLEAN" if not problems else "FINDINGS"
     report = (f"# PEN audit — {cfg['node']}\n\n"
               f"- at: {iso_now()} (EE {ee_now()})\n- verdict: {verdict}\n"
               f"- register scrolls: {len(scrolls)}\n"
               f"- registry: {len(exes)} process exes, {len(services)} services\n"
               f"- watch cycles on record: {len(watches)}\n"
+              f"- zombie pass: {z_named} named (ambiguous), {z_reaped} reaped (provable)\n"
               f"- heals: {heals or 'none'}\n"
               f"- problems: {problems or 'none'}\n")
     rdir = os.path.join(repo, "reports")
@@ -345,7 +720,7 @@ def cmd_audit(cfg):
     # publish: commit + push register/registry/reports if changed
     def git(*a):
         return subprocess.run(["git", "-C", repo] + list(a), capture_output=True, text=True)
-    git("add", "register.phext", "registry", "reports")
+    git("add", "register.phext", "registry", "reports", "zombie-state.json")
     if git("status", "--porcelain").stdout.strip():
         git("commit", "-m", f"[pen] audit {day} EE {ee_now()}: {verdict.lower()}, "
                             f"{len(problems)} problems, {len(heals)} heals")
