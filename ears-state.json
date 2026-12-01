@@ -1,6 +1,6 @@
 {
  "distress": [],
- "ee": 1961,
+ "ee": 1969,
  "nodes": {
   "aletheia-core": {
    "distressed": false,
@@ -214,5 +214,5 @@
    "zombie_shapes": []
   }
  },
- "updated": "2026-12-01T12:42:56-06:00"
+ "updated": "2026-12-01T13:42:56-06:00"
 }
